@@ -1,0 +1,67 @@
+{
+  "name": "Phishing Detection - Simple",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "analyze",
+        "responseMode": "responseNode"
+      },
+      "id": "1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200,300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const url = $input.first().json.url || '';\nconst suspicious_words = ['login','verify','account','bank','paypal','secure'];\nconst features = {\n  url_length: url.length,\n  num_dots: (url.match(/\\./g)||[]).length,\n  suspicious_words_count: suspicious_words.filter(w=>url.toLowerCase().includes(w)).length,\n  has_https: url.startsWith('https')\n};\nreturn [{ json: { original_url: url, features } }];"
+      },
+      "id": "2",
+      "name": "Extract Features",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420,300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const f = items[0].json.features;\nlet score = 0;\nscore += Math.min(f.url_length/100, 0.3);\nscore += Math.min(f.suspicious_words_count*0.2, 0.4);\nscore += (f.has_https?0:0.1);\nscore = Math.min(score,1.0);\nconst prediction = score >= 0.85 ? 'PHISHING' : (score >= 0.6 ? 'SUSPICIOUS' : 'LEGITIMATE');\nreturn [{ json: { original_url: items[0].json.original_url, features: f, score, prediction, risk_level: score>=0.85?'HIGH':score>=0.6?'MEDIUM':'LOW', confidence: (score>0.9||score<0.1)?'HIGH':'MEDIUM'}}];"
+      },
+      "id": "3",
+      "name": "Simple ML",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [640,300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/url_analysis",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\"url\": $json.original_url, \"url_hash\": $binary.toString ? $json.original_url : 'placeholder', \"analysis_result\": {\"features\": $json.features, \"score\": $json.score, \"prediction\": $json.prediction}, \"risk_level\": $json.risk_level, \"prediction\": $json.prediction, \"probability\": $json.score, \"confidence\": $json.confidence, \"features_extracted\": Object.keys($json.features).length, \"processing_time\": 0.0, \"threat_intelligence\": {}, \"created_by\": $json.created_by || 'n8n', \"created_at\": (new Date()).toISOString()} }"
+      },
+      "id": "4",
+      "name": "Guardar en Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [900,300]
+    },
+    {
+      "parameters": {
+        "responseMode": "responseNode",
+        "responseData": "firstEntryJson"
+      },
+      "id": "5",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120,300]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{"node":"Extract Features","type":"main","index":0}]] },
+    "Extract Features": { "main": [[{"node":"Simple ML","type":"main","index":0}]] },
+    "Simple ML": { "main": [[{"node":"Guardar en Supabase","type":"main","index":0}]] },
+    "Guardar en Supabase": { "main": [[{"node":"Respond","type":"main","index":0}]] }
+  }
+}

@@ -1,0 +1,19 @@
+version: "3.8"
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"            # UI y webhooks
+    environment:
+      - GENERIC_TIMEZONE=America/Lima
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=admin
+      - N8N_PUBLIC_API_BASE_URL=http://localhost:5678/
+      - SUPABASE_URL=https://uvwrstubdeljulbuisbn.supabase.co
+      - SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV2d3JzdHViZGVsanVsYnVpc2JuIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2MTI1NTE0OCwiZXhwIjoyMDc2ODMxMTQ4fQ.5RAR8cbzGf0w1TCU9SBuKNLc2B3J2kW8IdybfMJ63k8
+    volumes:
+      - ./n8n-data:/home/node/.n8n
